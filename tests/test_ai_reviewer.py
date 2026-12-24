@@ -1,4 +1,6 @@
 import json
+from io import BytesIO
+from urllib.error import HTTPError
 
 from src.ai_reviewer import AIReviewer
 from src.models import ChangedFile, StaticAnalysisResult
@@ -60,3 +62,22 @@ def test_invalid_ai_url_becomes_a_failed_fallback() -> None:
         1, "title", [changed_file()], static_result=StaticAnalysisResult()
     )
     assert result.status == "failed"
+
+
+def test_http_401_diagnostics_never_expose_provider_message() -> None:
+    secret = "fictional-secret-do-not-display"
+    for field, code, expected in [
+        ("code", "invalid_api_key", "金鑰無效"),
+        ("type", "ip_not_authorized", "執行環境的 IP"),
+        ("code", secret, "原因未能分類"),
+    ]:
+        body = json.dumps({"error": {field: code, "message": secret}}).encode()
+        error = HTTPError("https://example.invalid", 401, "Unauthorized", {}, BytesIO(body))
+        result = AIReviewer._safe_http_error(error)
+        assert expected in result
+        assert secret not in result
+
+
+def test_http_401_diagnostic_handles_invalid_body() -> None:
+    error = HTTPError("https://example.invalid", 401, "Unauthorized", {}, BytesIO(b"not json"))
+    assert "原因未能分類" in AIReviewer._safe_http_error(error)

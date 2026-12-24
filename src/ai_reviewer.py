@@ -71,6 +71,26 @@ class AIReviewer:
             remaining -= len(patch)
         return context
 
+    @staticmethod
+    def _safe_http_error(exc: HTTPError) -> str:
+        """僅輸出固定分類；不可在公開的 PR 留言中輸出供應商原始訊息。"""
+        if exc.code != 401:
+            return f"AI API 呼叫失敗：HTTP {exc.code}"
+        try:
+            body = json.loads(exc.read(16_384).decode("utf-8"))
+            error = body.get("error", {}) if isinstance(body, dict) else {}
+            if not isinstance(error, dict):
+                error = {}
+            # 只使用白名單分類；message 可能包含金鑰片段或其他敏感內容。
+            kinds = (error.get("code"), error.get("type"))
+        except (OSError, UnicodeError, ValueError, TypeError):
+            kinds = ()
+        if "ip_not_authorized" in kinds:
+            return "AI API 呼叫失敗：HTTP 401；供應商拒絕此執行環境的 IP。"
+        if "invalid_api_key" in kinds:
+            return "AI API 呼叫失敗：HTTP 401；供應商判定 API 金鑰無效。"
+        return "AI API 呼叫失敗：HTTP 401；認證失敗，供應商原因未能分類。"
+
     def _request(self, prompt: str) -> str:
         payload = {
             "model": self.model,
@@ -103,7 +123,9 @@ class AIReviewer:
             with urlopen(request, timeout=45) as response:  # nosec B310: user-configured documented API endpoint
                 raw = json.loads(response.read().decode("utf-8"))
             return raw["choices"][0]["message"]["content"]
-        except (HTTPError, URLError, KeyError, IndexError, json.JSONDecodeError) as exc:
+        except HTTPError as exc:
+            raise RuntimeError(self._safe_http_error(exc)) from None
+        except (URLError, KeyError, IndexError, json.JSONDecodeError) as exc:
             raise RuntimeError(f"AI API 呼叫失敗：{exc}") from exc
 
     @staticmethod
