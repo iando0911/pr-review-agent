@@ -30,7 +30,7 @@ permissions:
   issues: write
 ```
 
-`issues: write` 同時足以修改 PR 的 issue labels 和 conversation comment。API Key 在 `PR_REVIEW_AI_API_KEY` GitHub Secret，模型與 URL 放在 Actions Variables；未設 Secret 時 AI 模組不連線。`pull_request_target` 可能取得 base repository secrets，因此 workflow 明確限制只讓同一 repository 的 PR 使用 AI Key。不要將 Key 寫在 workflow、`.env.example` 或 commit 裡。
+工作流程使用 `issues: write` 與 `pull-requests: write` 更新標籤及留言。Gemini API Key 存於 `PR_REVIEW_GEMINI_API_KEY` GitHub Secret；可選 Variable `PR_REVIEW_GEMINI_MODEL` 預設為 `gemini-3.5-flash-lite`，端點固定為 Google 官方相容 API。舊的 OpenAI Secret 不會傳送給 Google。未設 Gemini Secret 時 AI 模組不連線。`pull_request_target` 可能取得 base repository secrets，因此 workflow 明確限制只讓同一 repository 的 PR 使用 AI Key。不要將 Key 寫在 workflow、`.env.example` 或 commit 裡。
 
 ## 流程步驟
 
@@ -45,5 +45,5 @@ permissions:
 - 在 PR 的 **Actions** 頁面確認 job 成功，再確認 Conversation 僅有一則含 `<!-- pr-review-agent -->` 的報告。
 - 若 `Resource not accessible by integration`，檢查 repository/organization 的 Actions token 寫入權限與 workflow `issues: write`。
 - 若 label 建立失敗，確認 token 對 repository 有 Issues write 權限；既有同名 label 不會被覆寫。
-- `AI 狀態 unavailable` 是正常 fallback，通常表示尚未設定 Secret 或 Variable。
+- `AI 狀態 unavailable` 是正常 fallback，通常表示尚未設定 Gemini Secret，或 PR 來自 fork。
 - 若 AI endpoint 為本機 Ollama，GitHub-hosted runner 無法連進你的電腦；該設定只適合 self-hosted runner 或本機實驗。

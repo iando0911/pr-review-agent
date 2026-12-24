@@ -57,6 +57,11 @@ def test_ai_reviewer_redacts_secret_like_assignment() -> None:
     assert "<REDACTED>" in context[0]["untrusted_diff"]
 
 
+def test_ai_reviewer_redacts_google_key_in_free_text() -> None:
+    fictional_key = "AIza" + "x" * 30
+    assert fictional_key not in AIReviewer._redact(f"key in comment: {fictional_key}")
+
+
 def test_invalid_ai_url_becomes_a_failed_fallback() -> None:
     result = AIReviewer(api_key="x", model="demo", base_url="not-a-url").review(
         1, "title", [changed_file()], static_result=StaticAnalysisResult()

@@ -51,6 +51,7 @@ class AIReviewer:
         text = assignment.sub(r"\1<REDACTED>", text)
         text = re.sub(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b", "<REDACTED_GITHUB_TOKEN>", text)
         text = re.sub(r"\bsk-[A-Za-z0-9_-]{20,}\b", "<REDACTED_API_KEY>", text)
+        text = re.sub(r"\bAIza[A-Za-z0-9_-]{20,}\b", "<REDACTED_GOOGLE_API_KEY>", text)
         return text
 
     def _build_context(self, files: list[ChangedFile]) -> list[dict[str, Any]]:
