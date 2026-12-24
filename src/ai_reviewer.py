@@ -51,6 +51,7 @@ class AIReviewer:
         text = assignment.sub(r"\1<REDACTED>", text)
         text = re.sub(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b", "<REDACTED_GITHUB_TOKEN>", text)
         text = re.sub(r"\bsk-[A-Za-z0-9_-]{20,}\b", "<REDACTED_API_KEY>", text)
+        text = re.sub(r"\bAIza[A-Za-z0-9_-]{20,}\b", "<REDACTED_GOOGLE_API_KEY>", text)
         return text
 
     def _build_context(self, files: list[ChangedFile]) -> list[dict[str, Any]]:
@@ -70,6 +71,34 @@ class AIReviewer:
             )
             remaining -= len(patch)
         return context
+
+    @staticmethod
+    def _safe_http_error(exc: HTTPError) -> str:
+        """僅輸出固定分類；不可在公開的 PR 留言中輸出供應商原始訊息。"""
+        if exc.code not in (401, 429):
+            return f"AI API 呼叫失敗：HTTP {exc.code}"
+        try:
+            body = json.loads(exc.read(16_384).decode("utf-8"))
+            error = body.get("error", {}) if isinstance(body, dict) else {}
+            if not isinstance(error, dict):
+                error = {}
+            # 只使用白名單分類；message 可能包含金鑰片段或其他敏感內容。
+            kinds = (error.get("code"), error.get("type"))
+        except (OSError, UnicodeError, ValueError, TypeError):
+            kinds = ()
+        if exc.code == 429:
+            if any(kind in ("credit_balance_exhausted", "organization_usage_limit_exceeded",
+                            "organization_spend_limit_exceeded", "project_spend_limit_exceeded",
+                            "insufficient_quota") for kind in kinds):
+                return "AI API 呼叫失敗：HTTP 429；供應商回報額度、餘額或用量上限問題。"
+            if "rate_limit_exceeded" in kinds:
+                return "AI API 呼叫失敗：HTTP 429；供應商回報請求頻率限制。"
+            return "AI API 呼叫失敗：HTTP 429；原因未能分類，請檢查額度與頻率限制。"
+        if "ip_not_authorized" in kinds:
+            return "AI API 呼叫失敗：HTTP 401；供應商拒絕此執行環境的 IP。"
+        if "invalid_api_key" in kinds:
+            return "AI API 呼叫失敗：HTTP 401；供應商判定 API 金鑰無效。"
+        return "AI API 呼叫失敗：HTTP 401；認證失敗，供應商原因未能分類。"
 
     def _request(self, prompt: str) -> str:
         payload = {
@@ -103,7 +132,9 @@ class AIReviewer:
             with urlopen(request, timeout=45) as response:  # nosec B310: user-configured documented API endpoint
                 raw = json.loads(response.read().decode("utf-8"))
             return raw["choices"][0]["message"]["content"]
-        except (HTTPError, URLError, KeyError, IndexError, json.JSONDecodeError) as exc:
+        except HTTPError as exc:
+            raise RuntimeError(self._safe_http_error(exc)) from None
+        except (URLError, KeyError, IndexError, json.JSONDecodeError) as exc:
             raise RuntimeError(f"AI API 呼叫失敗：{exc}") from exc
 
     @staticmethod

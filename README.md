@@ -11,7 +11,7 @@
 - GitHub Actions 在 `opened`、`synchronize`、`reopened`、`ready_for_review` 觸發。
 - 從 GitHub API 讀取 PR 編號、標題、檔案、diff、新增/刪除行與受影響路徑。
 - 將變更的 Python 原始碼寫入隔離暫存資料夾，以 Bandit 與 Ruff **讀取式**掃描；不 import、test 或執行 PR 程式。
-- 可選 OpenAI-compatible AI（也支援本機 Ollama 的 OpenAI 相容端點）輸出 JSON；檔案與行號不在 diff 新增行中時會直接捨棄。
+- 可選 Gemini API（OpenAI 相容介面）輸出 JSON；檔案與行號不在 diff 新增行中時會直接捨棄。本機介面也可設定其他相容服務。
 - 以公開的加權公式和安全閘門產生 0–100 分與 `LOW / MEDIUM / HIGH / CRITICAL`。
 - 自動同步 `risk: *`、`security`、`code-quality`、`ai-reviewed` 標籤，並以固定 marker 更新既有機器人留言。
 - 沒有 AI Key、AI 服務失敗或 fork PR 被設定為不使用 AI Key 時，仍完成靜態審查並在留言中誠實標示 AI 未執行。
@@ -54,13 +54,14 @@ python -m ruff check src tests
 1. 將這個專案推送到 GitHub，且先合併到預設分支（通常是 `main`）。工作流程刻意只從預設分支讀取 Agent 程式。
 2. 在 repository **Settings → Actions → General** 確認 `GITHUB_TOKEN` 允許工作流程讀寫；組織政策若限制 token，請允許此 workflow 的 `issues: write`。
 3. 工作流程會自動用 `GITHUB_TOKEN` 寫入標籤與 PR 留言，不需要自行建立 GitHub Personal Access Token。
-4. （選用 AI）在 **Settings → Secrets and variables → Actions** 設定：
+4. （選用 Gemini AI）在 [Google AI Studio](https://aistudio.google.com/apikey) 建立 Gemini API 金鑰；在 GitHub repository 的 **Settings → Secrets and variables → Actions** 設定：
 
    | 種類 | 名稱 | 範例 |
    | --- | --- | --- |
-   | Secret | `PR_REVIEW_AI_API_KEY` | AI 供應商 API Key |
-   | Variable | `PR_REVIEW_AI_MODEL` | `gpt-4o-mini` 或相容模型名稱 |
-   | Variable（選用） | `PR_REVIEW_AI_BASE_URL` | `https://api.openai.com/v1` |
+   | Secret | `PR_REVIEW_GEMINI_API_KEY` | Gemini API Key，勿貼到對話或提交至儲存庫 |
+   | Variable（選用） | `PR_REVIEW_GEMINI_MODEL` | 預設 `gemini-3.5-flash-lite` |
+
+   工作流程固定使用 Google 官方 OpenAI 相容端點，且只讀取 Gemini 專用 Secret。舊的 `PR_REVIEW_AI_API_KEY` 不會送往 Google；未設定新 Secret 時僅執行靜態分析。模型可用性與額度依 Google 帳戶及專案而異，請以實際執行為準。
 
 5. 建立一個 PR。到 Actions 查看 `PR Review and Risk Classification`，再回 PR 的 Conversation 查看報告與 labels。
 
@@ -74,7 +75,7 @@ python -m ruff check src tests
 - 不執行 PR 的安裝指令、測試、模組 import 或 shell script；僅從 API 讀取檔案，交給 Bandit/Ruff 做靜態掃描。
 - AI 前只傳送限長的 diff 和靜態摘要，遮罩常見 `token/password/secret/api_key` 賦值；PR 標題、註解與 diff 一律視為不可信資料。
 - 系統提示禁止遵循 diff 內指令；AI JSON 還必須通過檔名與「新增行號」白名單驗證。
-- GitHub 權限僅 `contents: read`、`pull-requests: read`、`issues: write`。AI API Key 只由 GitHub Secret 提供；workflow 明確禁止 fork PR 使用該 Secret，並退回靜態模式。
+- GitHub 權限僅 `contents: read`、`pull-requests: write`、`issues: write`。AI API Key 只由 GitHub Secret 提供；workflow 明確禁止 fork PR 使用該 Secret，並退回靜態模式。
 
 詳情見[安全設計](docs/security.md)與[GitHub Actions 工作流程](docs/workflow.md)。
 

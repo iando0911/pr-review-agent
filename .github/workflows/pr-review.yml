@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
   issues: write
-  pull-requests: read
+  pull-requests: write
 
 concurrency:
   group: pr-review-${{ github.event.pull_request.number }}
@@ -44,7 +44,9 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           # pull_request_target 可取得 base secrets；明確禁止傳給 fork PR。
-          AI_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.PR_REVIEW_AI_API_KEY || '' }}
-          AI_MODEL: ${{ vars.PR_REVIEW_AI_MODEL }}
-          AI_BASE_URL: ${{ vars.PR_REVIEW_AI_BASE_URL || 'https://api.openai.com/v1' }}
+          # Gemini 專用 Secret，避免把既有 OpenAI 金鑰送往 Google。
+          AI_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.PR_REVIEW_GEMINI_API_KEY || '' }}
+          AI_MODEL: ${{ vars.PR_REVIEW_GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          # 固定官方目的地，避免錯誤設定將 Secret 傳送至其他網域。
+          AI_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
         run: python -m src.main
