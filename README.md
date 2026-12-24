@@ -74,7 +74,7 @@ python -m ruff check src tests
 - 不執行 PR 的安裝指令、測試、模組 import 或 shell script；僅從 API 讀取檔案，交給 Bandit/Ruff 做靜態掃描。
 - AI 前只傳送限長的 diff 和靜態摘要，遮罩常見 `token/password/secret/api_key` 賦值；PR 標題、註解與 diff 一律視為不可信資料。
 - 系統提示禁止遵循 diff 內指令；AI JSON 還必須通過檔名與「新增行號」白名單驗證。
-- GitHub 權限僅 `contents: read`、`pull-requests: read`、`issues: write`。AI API Key 只由 GitHub Secret 提供；workflow 明確禁止 fork PR 使用該 Secret，並退回靜態模式。
+- GitHub 權限僅 `contents: read`、`pull-requests: write`、`issues: write`。AI API Key 只由 GitHub Secret 提供；workflow 明確禁止 fork PR 使用該 Secret，並退回靜態模式。
 
 詳情見[安全設計](docs/security.md)與[GitHub Actions 工作流程](docs/workflow.md)。
 

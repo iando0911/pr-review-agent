@@ -26,7 +26,7 @@ on:
 ```yaml
 permissions:
   contents: read
-  pull-requests: read
+  pull-requests: write
   issues: write
 ```
 

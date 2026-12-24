@@ -11,7 +11,7 @@ PR 的程式碼、檔名、註解、標題、diff 和 fork 作者都視為不可
 | AI 幻覺位置 | 僅接受本次 patch 新增行的檔名與行號；其餘 issue 捨棄。 | 位置正確不代表語意判斷一定正確。 |
 | 機密外洩 | Key 僅 GitHub Secrets；傳送 AI 前遮罩常見 assignment/token pattern，並限制 diff 長度。 | Regex 不是完整 DLP；含敏感個資或專有碼的 repository 應先取得資料外傳核准或關閉 AI。 |
 | Fork PR / Secret | `pull_request_target` 可能取得 base repository secrets，workflow 因此明確禁止 fork PR 使用 AI Key；`AIReviewer` 回傳 `unavailable`，仍跑本地 Bandit/Ruff。 | fork 的 API 權限由 repository/organization policy 決定，需實際測試。 |
-| 權限過大 | 工作流程只有 `contents: read`、`pull-requests: read`、`issues: write`。 | GitHub 組織可再以 ruleset 限制 workflow 與 Actions。 |
+| 權限過大 | 工作流程只有 `contents: read`、`pull-requests: write`、`issues: write`。 | GitHub 組織可再以 ruleset 限制 workflow 與 Actions。 |
 
 ## 不應做的修改
 
