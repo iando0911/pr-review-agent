@@ -81,3 +81,18 @@ def test_http_401_diagnostics_never_expose_provider_message() -> None:
 def test_http_401_diagnostic_handles_invalid_body() -> None:
     error = HTTPError("https://example.invalid", 401, "Unauthorized", {}, BytesIO(b"not json"))
     assert "原因未能分類" in AIReviewer._safe_http_error(error)
+
+
+def test_http_429_diagnostics_use_only_safe_classifications() -> None:
+    secret = "fictional-secret-do-not-display"
+    for field, code, expected in [
+        ("type", "insufficient_quota", "額度"),
+        ("code", "credit_balance_exhausted", "餘額"),
+        ("code", "rate_limit_exceeded", "頻率限制"),
+        ("code", secret, "原因未能分類"),
+    ]:
+        body = json.dumps({"error": {field: code, "message": secret}}).encode()
+        error = HTTPError("https://example.invalid", 429, "Too Many Requests", {}, BytesIO(body))
+        result = AIReviewer._safe_http_error(error)
+        assert expected in result
+        assert secret not in result
